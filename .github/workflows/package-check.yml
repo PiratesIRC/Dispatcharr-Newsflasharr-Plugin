@@ -24,9 +24,13 @@ jobs:
     name: The published package is installable
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      # Pinned to commit SHAs (the same pins _shared/ci/generate_ci.py uses):
+      # a tag is mutable. No step pushes, so the token is not kept in .git/config.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
         with:
           # Dispatcharr runs 3.12. Nothing here needs a newer feature, and
           # pinning means a syntax error is reported against the interpreter

@@ -31,7 +31,7 @@ notify(source="my-plugin", event="black_screen",
        title="Black screen: US: 24/7 AL PACINO",
        body="All 4 sources black, breadth-confirmed in 40s",
        severity="critical",              # critical | warning | info
-       kind="event",                     # event | resolve
+       kind="event",                     # event | resolve | clear
        dedup_key="black_screen:72877",   # optional; storm-collapse key
        url="http://...")                 # optional link
 ```
@@ -107,7 +107,7 @@ def notify(source, title, *, event=None, body="", severity="info",
 | `ts` | yes | Epoch **milliseconds**. |
 | `client_v` | no | The vendored client's own version string, for diagnostics only. Currently `1.1.0`. |
 | `event` | no | Free-form event name (e.g. `black_screen`). Used in routing match and in `dedup_key` conventions, not otherwise interpreted. |
-| `kind` | no | `event` (default) or `resolve`, see section 4. |
+| `kind` | no | `event` (default), `resolve` or `clear`, see section 4. |
 | `severity` | no | `critical` \| `warning` \| `info` (default `info`). Closed 3-level enum. |
 | `body` | no | Redacted, truncated to 64 KB UTF-8-safe. |
 | `dedup_key` | no | Storm-collapse identity is `(source, dedup_key)`. No `dedup_key` means no collapse: a keyless storm is only rate-capped, and is never silently defaulted to `source:event`. |
@@ -181,6 +181,14 @@ credential regexes to usefully match.
   2:40 all-clear at 2:40, not folded into the 08:00 digest).
 - A resolve whose open was never actually delivered (debounced away, deduped,
   expired) is dropped silently, so there are no orphan all-clears.
+
+`kind: "clear"` (since 1.26.3461401) closes the alert without telling anyone.
+It removes the on-screen ticker banner, if the alert was routed to the ticker,
+and is sent to no other channel. Quiet hours do not hold it. Use it when the
+alert stopped mattering rather than being fixed, for example when the viewer
+changed channel. A clear with no matching open is dropped like a resolve.
+Versions before this one treat an unknown `kind` as an ordinary event and would
+deliver it, so update Newsflasharr before a caller starts sending it.
 
 If you emit `resolve` events, use the same `dedup_key` convention for both the
 open and the close, e.g. `dedup_key = f"{incident_type}:{channel_id}"`.

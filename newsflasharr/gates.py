@@ -154,6 +154,14 @@ class Gates:
 
         if kind == "resolve":
             return self._admit_resolve(g, now, key, event)
+        if kind == "clear":
+            # Close the alert and tell no one. Never held: it reaches no one,
+            # and holding it would leave the banner on the screen. The second
+            # value says whether the alert was routed to the ticker.
+            open_ = g["opens"].pop(key, None) if key is not None else None
+            if open_ is None:
+                return "drop_resolve", None
+            return "clear", "ticker" in open_.get("channels", [])
 
         # Dedup collapse applies to every kind except resolve (handled above
         # via _admit_resolve) — including critical events; critical only

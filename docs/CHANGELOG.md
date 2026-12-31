@@ -1,5 +1,35 @@
 # Changelog
 
+## 1.26.3652115 (2026-12-31)
+
+### Removed
+
+- The anonymous usage counts, added in 1.26.2832058 and on by default, are gone: the code that sent them, the Share anonymous usage counts setting, and the README section about them. The plugin now connects only to the notification destinations you configure. The old folder /data/plugin_stats/newsflasharr/ is no longer used and can be deleted.
+
+### Changed
+
+- The minimum Dispatcharr version is now 0.34.0. It was 0.20.0. If you run an older Dispatcharr, you will not be offered this version; to stop the counts there, untick Share anonymous usage counts in the settings of the version you have.
+
+## 1.26.3461401 (2026-12-12)
+
+### Added
+
+- A third event kind, `clear`, for a plugin that wants to close an alert without a message. It removes the on-screen ticker banner if the alert was routed to the ticker, and is sent to no other channel. A clear for an alert that had no banner is recorded in the ledger as `cleared`. Existing `event` and `resolve` behaviour is unchanged.
+
+## 1.26.3390116 (2026-12-05)
+
+### Fixed
+
+- The ticker Output Profile now keeps subtitle tracks. Channels that carry subtitles as a separate DVB subtitle or teletext track, as UK channels do, lost them on any device using the ticker, because the profile kept only the video and the first audio track. The tracks are now copied through unchanged, and a channel with no subtitle track still plays. US closed captions travel inside the video and were never affected. Paste the new parameters from the user guide into the Output Profile; the change takes effect on the next channel start.
+- The ticker Output Profile no longer requires an audio track. A channel with no audio made ffmpeg refuse to start, and the player waited with no picture.
+
+## 1.26.3241141 (2026-11-20)
+
+### Changed
+
+- On Dispatcharr 0.34 and later the settings page is grouped into collapsible sections, Default channels and Extra events are pick lists, and the routing rules are a table with one row per rule. Saved rules that a table cannot hold stay in the JSON text box, with a note naming the rule. Your existing settings carry over; Dispatcharr 0.33 and earlier show the settings page as before.
+- plugin.json declares manifest_version 1 and the outbound_network and filesystem_write capabilities. Dispatcharr asks you to confirm the capabilities the first time the plugin is enabled.
+
 ## 1.26.2832058 (2026-10-10)
 
 ### Added

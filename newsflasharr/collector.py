@@ -333,21 +333,15 @@ def _dispatcharr_mod():
         return None
 
 
-def _usage_mod():
-    """The sibling usage module, or None when standalone-loaded (same contract as _dispatcharr_mod)."""
+def _settings_form_mod():
+    """Lazy sibling import, same contract as `_routing_mod` below. Without it
+    the 0.34 pick lists are not read and the old text settings are used,
+    which is the behaviour before the 0.34 form existed."""
     try:
-        from . import usage
-        return usage
+        from . import settings_form
+        return settings_form
     except Exception:
         return None
-
-
-def _report_delivered(stats, logger=None):
-    """Forced report after a tick that wrote at least one delivered line. Called after
-    deliverer.tick returns, so every ledger line of that tick is already closed."""
-    usage = _usage_mod()
-    if usage is not None and (stats or {}).get("delivered"):
-        usage.report(None, force=True, logger=logger)
 
 
 def _routing_mod():
@@ -391,6 +385,12 @@ def read_settings():
         stored = PluginConfig.objects.get(key="newsflasharr").settings
         settings = dict(DEFAULTS)
         settings.update(stored or {})
+        # Dispatcharr 0.34 pick lists and table (settings_form.py) written back
+        # into the old text settings. The stored row has no defaults filled
+        # in, so a new id present here was saved by the operator.
+        _form = _settings_form_mod()
+        if _form is not None:
+            settings = _form.legacy_settings(settings)
 
         settings["routing_rules"] = parse_routing_rules(
             settings.get("routing_rules", "[]"))[0]
@@ -687,11 +687,7 @@ class Collector:
             self.store, settings, self.version, lambda: now, self.mods,
             opener=self.opener, wire_redact=wire_redact,
             smtp_factory=self.smtp_factory, ticker=ticker)
-        stats = {}
-        try:
-            stats = deliverer.tick(now_ms)
-        finally:
-            _report_delivered(stats)
+        stats = deliverer.tick(now_ms)
         # Captured HERE, immediately after the Deliverer loaded state.json, and
         # read by the arming block further down. Two things would otherwise
         # erase it: `gates.Gates` pops `_corrupt_recovered` out of the state

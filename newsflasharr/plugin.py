@@ -68,14 +68,14 @@ from . import (
     report_count,
     report_expect,
     routing,
+    settings_form,
     spool,
     store,
     ticker,
-    usage,
 )
 from .notify_client import notify, redact
 
-PLUGIN_VERSION = "1.26.2832058"
+PLUGIN_VERSION = "1.26.3652115"
 
 # A delivery failure older than this is history, not an outage: reported as
 # a total, never as a problem. A bare cumulative counter would otherwise go
@@ -128,7 +128,7 @@ FIELDS = [
      "description": "The name you subscribe to in the ntfy app. On a public "
                     "server this IS the password; invent a long unguessable "
                     "one, never 'alerts' or your hostname, or strangers read "
-                    "every notificatiin this installation sends."},
+                    "every notification this installation sends."},
     {"id": "ntfy_token", "label": "ntfy access token", "type": "string", "default": "",
      "input_type": "password",
      "description": "Only needed for a protected/private ntfy topic."},
@@ -424,8 +424,6 @@ FIELDS = [
      "description": "One entry per scheduled report, as source/event=days. "
                     "Omit =days to use the cadence above. Blank = watch only "
                     "the total, which cannot tell which caller went quiet."},
-    {"id": "_section_usage", "type": "info", "label": "📊 Anonymous usage counts",
-     "description": "Sends the Newsflashes Sent total and a random install id to the plugin author's counter, so the README badges can count installs. No names, channels or settings are sent. Untick to stop."},
 ]
 
 ACTIONS = [
@@ -668,7 +666,7 @@ class Plugin:
                    "Apprise, email, a Dispatcharr Connect Integration, or an "
                    "on-screen banner over live TV, with deduplication, storm "
                    "throttling, quiet hours and per-channel retry.")
-    fields = usage.fields_with_usage(FIELDS)
+    fields = FIELDS
     actions = ACTIONS
 
     def __init__(self):
@@ -682,6 +680,33 @@ class Plugin:
                                         redact=redact)
         except Exception:
             pass
+
+    def get_fields(self, context=None):
+        """The settings form for Dispatcharr 0.34 and later.
+
+        Dispatcharr 0.34 calls this at discovery and on a plugin reload instead
+        of reading ``fields``; 0.33 and earlier never call it and keep the flat
+        form. The layout is ``settings_form.build_form``: collapsible sections,
+        Default channels and Extra events as pick lists, and the routing rules
+        as a table. The loader does not catch an exception raised here, so any
+        failure returns the flat form, whose settings ids the run path still
+        reads. ``_form_defaults`` records the new fields' defaults for
+        ``settings_form.legacy_settings``.
+        """
+        self._form_defaults = None
+        flat = self.fields
+        try:
+            settings = (context or {}).get("settings") or {}
+            form = settings_form.build_form(flat, settings, channels.KNOWN,
+                                            dispatcharr_events.EVENTS)
+            self._form_defaults = settings_form.form_defaults(form)
+            return form
+        except Exception:
+            # Nothing is logged: Newsflasharr writes nothing to the Dispatcharr
+            # logger (see CLAUDE.md). The flat form works fully; only the 0.34
+            # sections, pick lists and table are missing, and legacy_settings
+            # skips nothing because _form_defaults stays None.
+            return flat
 
     def stop(self):
         """Called by the loader on disable/uninstall/reload. Signals the
@@ -762,24 +787,19 @@ class Plugin:
         return out
 
     def run(self, action, params=None, context=None):
-        try:
-            return self._run_body(action, params, context)
-        finally:
-            self._report_action(action, context)
-
-    def _report_action(self, action, context):
-        """Unforced report after a user action. Never raises: it runs in a finally."""
-        try:
-            if action == "on_dispatcharr_event" or not hasattr(self, f"_action_{action}"):
-                return
-            settings = (context or {}).get("settings") or None
-            usage.report(settings)
-        except Exception:
-            pass
-
-    def _run_body(self, action, params=None, context=None):
         params = params if isinstance(params, dict) else {}
         raw_settings = (context or {}).get("settings") or {}
+        # On Dispatcharr 0.34 three settings are edited as pick lists and a
+        # table under new ids (settings_form.py); write them back into the old
+        # text settings before anything reads them, including the event hook
+        # below, which reads dispatcharr_events. An in-memory copy only.
+        # `_form_defaults` is unset on 0.33 and before get_fields has run,
+        # which means no value is skipped.
+        try:
+            raw_settings = settings_form.legacy_settings(
+                raw_settings, getattr(self, "_form_defaults", None))
+        except Exception:
+            pass
 
         # Dispatcharr fires this for ALL 17 event types regardless of what
         # the operator subscribed to (`events` is a static manifest list), and
@@ -3110,8 +3130,6 @@ class Plugin:
                                        mods, opener=opener, wire_redact=wire_redact,
                                        smtp_factory=smtp_factory)
         stats = deliverer.tick(int(now * 1000))
-        if stats.get("delivered"):
-            usage.report(None, force=True)
 
         after_state = st.load_state(now)
         held_after = len((after_state.get("gates") or {}).get("held") or [])

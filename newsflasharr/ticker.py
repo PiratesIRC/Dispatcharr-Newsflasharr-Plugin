@@ -160,7 +160,7 @@ class Ticker:
             return "disabled"
         event = event if isinstance(event, dict) else {}
 
-        if str(event.get("kind") or "") == "resolve":
+        if str(event.get("kind") or "") in ("resolve", "clear"):
             # The bool is CHECKED here, as it already was on the write path
             # below -- the asymmetry was the defect. A failed clear leaves a
             # stale CRITICAL banner over live TV indefinitely, and deliver.py
@@ -621,10 +621,22 @@ def render_parameters(settings, font=DEFAULT_FONT,
         # that much (19.6 s at 10M) and buys nothing. `-analyzeduration 0` is
         # the opposite failure: no time to establish the parameters at all.
         "-i pipe:0",
-        "-map 0:v:0 -map 0:a:0",
+        # The audio map is OPTIONAL (trailing ?). A mandatory map made ffmpeg
+        # refuse to open its output on a source with no audio track, and the
+        # client waited forever (IndiePlex, 2026-11-28). With audio present the
+        # output is unchanged, measured on the same day.
+        "-map 0:v:0 -map 0:a:0?",
+        # Subtitle tracks (DVB subtitle, DVB teletext) are COPIED, never
+        # encoded: the mpegts path has no encoder for them (Dispatcharr #1502).
+        # Optional (`?`) so a source with none still opens. Without this map the
+        # banner device lost UK subtitles that played with the ticker off
+        # (Sparkle TV on the Shield, 2026-12-05). CEA-608 captions ride inside
+        # the video and survive the re-encode on their own.
+        "-map 0:s?",
         f"-filter:v {render_filter(settings, font, ticker_path_)}",
         enc,
         "-c:a aac -b:a 192k -ac 2",
+        "-c:s copy",
         "-max_muxing_queue_size 4096 -flush_packets 1",
         "-mpegts_flags +pat_pmt_at_frames+resend_headers+initial_discontinuity",
         "-f mpegts pipe:1",

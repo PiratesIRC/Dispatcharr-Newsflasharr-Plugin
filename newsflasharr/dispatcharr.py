@@ -242,7 +242,7 @@ def _query_timezone():
     """Dispatcharr's configured system timezone, or None.
 
     Ladder ordered newest-API-first and getattr-guarded throughout:
-    `plugin.json` claims `min_dispatcharr_version: v0.20.0`, which predates
+    a copy installed by hand can run on a Dispatcharr that predates
     `CoreSettings.get_system_time_zone`, so its absence is an expected state
     rather than an error. Note Django's own `settings.TIME_ZONE` is the WRONG
     answer on a normal install (it is UTC while the operator's Dispatcharr

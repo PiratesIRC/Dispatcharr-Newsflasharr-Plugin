@@ -266,6 +266,18 @@ class Deliverer:
                 self._delete_file(path)
                 return 0
 
+            if verdict == "clear":
+                # The only place a clear may act: the on-screen banner. It never
+                # enters _send_channels, so no network channel can receive it.
+                # _note_ticker writes the ledger row when the ticker is involved.
+                if info:
+                    self._note_ticker(self._wire_copy(event), source, title)
+                else:
+                    self.store.ledger({"outcome": "cleared", "source": source,
+                                        "dedup_key": dedup_key, "title": title})
+                self._delete_file(path)
+                return 0
+
             if verdict == "hold":
                 self.store.ledger({"outcome": "hold", "source": source,
                                     "title": title})
